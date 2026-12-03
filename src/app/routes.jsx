@@ -1,5 +1,7 @@
 import RootLayout from '@/layouts/RootLayout'
+import LandingLayout from '@/layouts/LandingLayout'
 import RouteError from '@/pages/RouteError'
+import { catalogs } from '@/data/catalogs'
 
 /**
  * Application routes, shared by the browser (src/main.jsx) and the build-time
@@ -72,7 +74,48 @@ function projectRoutes() {
   }))
 }
 
+// One page per catalog (/catalogos/catalogo-<slug>/); paths come from src/data/catalogs.js.
+
+function catalogRoutes() {
+  return catalogs.map((catalog) => ({
+    path: catalog.path.slice(1, -1),
+    handle: { prerender: catalog.path },
+    lazy: async () => {
+      const { default: CatalogDetailPage } = await import('@/pages/catalogs/CatalogDetailPage')
+      return { Component: () => <CatalogDetailPage catalog={catalog} /> }
+    },
+  }))
+}
+
+// Campaign landing pages (/landing-page/<slug>/): one data module each, own layout
+// without the site header/footer (as on WordPress).
+const landingModules = import.meta.glob('/src/data/landings/*.js')
+
+export const landingPaths = Object.keys(landingModules)
+  .map((file) => `/landing-page/${file.split('/').pop().replace('.js', '')}/`)
+  .sort()
+
+function landingRoutes() {
+  return landingPaths.map((path) => ({
+    path: path.slice(1, -1),
+    handle: { prerender: path },
+    lazy: async () => {
+      const slug = path.split('/').at(-2)
+      const [{ default: LandingPage }, { default: data }] = await Promise.all([
+        import('@/pages/landing/LandingPage'),
+        landingModules[`/src/data/landings/${slug}.js`](),
+      ])
+      return { Component: () => <LandingPage path={path} page={data} /> }
+    },
+  }))
+}
+
 export const routes = [
+  {
+    element: <LandingLayout />,
+    errorElement: <RouteError />,
+    children: landingRoutes(),
+  },
   {
     element: <RootLayout />,
     errorElement: <RouteError />,
@@ -123,6 +166,7 @@ export const routes = [
         lazy: () => import('@/pages/legal/PrivacyPage').then((m) => ({ Component: m.default })),
       },
       ...projectRoutes(),
+      ...catalogRoutes(),
       ...attractionRoutes(),
       { path: '*', lazy: () => import('@/pages/NotFoundPage').then((m) => ({ Component: m.default })) },
     ],

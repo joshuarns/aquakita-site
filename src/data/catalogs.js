@@ -12,12 +12,18 @@ import accesorios from '@/assets/images/catalogs/accesorios-para-parques-acuatic
  */
 const pdf = (file) => `/wp-content/uploads/2025/05/${file}.pdf`
 
+const heroes = import.meta.glob('/src/assets/images/catalogs/hero-*.webp', { eager: true, import: 'default' })
+const hero = (slug) => heroes[`/src/assets/images/catalogs/hero-${slug}.webp`]
+
+/** Each catalog also has its own page, /catalogos/catalogo-<slug>/, with the same URL as WordPress. */
+const page = (slug, heading) => ({ path: `/catalogos/catalogo-${slug}/`, heading, hero: hero(slug) })
+
 export const catalogs = [
-  { title: 'Toboganes para Parques Acuáticos', cover: toboganesAcuaticos, file: pdf('TOBOGANES-ACUATICOS-1'), size: '61 MB' },
-  { title: 'Toboganes Interactivos Acuáticos', cover: toboganesInteractivos, file: pdf('TOBOGANES-INTERACTIVOS'), size: '50 MB' },
-  { title: 'Áreas Infantiles Acuáticas', cover: areasInfantiles, file: pdf('AREAS-INFANTILES-ACUATICAS'), size: '30 MB' },
-  { title: 'Toboganes Residenciales', cover: toboganesResidenciales, file: pdf('TOBOGANES-RESIDENCIALES'), size: '6 MB' },
-  { title: 'Albercas y Ríos para Parques Acuáticos', cover: albercasRios, file: pdf('ALBERCAS-Y-RIOS'), size: '24 MB' },
-  { title: 'Toboganes en Seco Resbaladillas', cover: toboganesSeco, file: pdf('TOBOGANES-EN-SECO-RESBALADILLAS'), size: '6 MB' },
-  { title: 'Accesorios para Parques Aquáticos', cover: accesorios, file: pdf('ACCESORIOS-PARA-PARQUES-ACUATICOS'), size: '23 MB' },
+  { title: 'Toboganes para Parques Acuáticos', cover: toboganesAcuaticos, file: pdf('TOBOGANES-ACUATICOS-1'), size: '24 MB', pages: 82, ...page('toboganes-para-parques-acuaticos', 'Toboganes para Parques Acuáticos') },
+  { title: 'Toboganes Interactivos Acuáticos', cover: toboganesInteractivos, file: pdf('TOBOGANES-INTERACTIVOS'), size: '19 MB', pages: 64, ...page('toboganes-interactivos-acuaticos', 'Catálogo de Toboganes Interactivos') },
+  { title: 'Áreas Infantiles Acuáticas', cover: areasInfantiles, file: pdf('AREAS-INFANTILES-ACUATICAS'), size: '12 MB', pages: 48, ...page('areas-infantiles-acuaticas', 'Catálogo de Áreas Infantiles') },
+  { title: 'Toboganes Residenciales', cover: toboganesResidenciales, file: pdf('TOBOGANES-RESIDENCIALES'), size: '2.5 MB', pages: 12, ...page('toboganes-residenciales', 'Catálogo de Toboganes Residenciales') },
+  { title: 'Albercas y Ríos para Parques Acuáticos', cover: albercasRios, file: pdf('ALBERCAS-Y-RIOS'), size: '9 MB', pages: 32, ...page('albercas-y-rios-para-parques-acuaticos', 'Catálogo de Albercas y Ríos') },
+  { title: 'Toboganes en Seco Resbaladillas', cover: toboganesSeco, file: pdf('TOBOGANES-EN-SECO-RESBALADILLAS'), size: '2.5 MB', pages: 12, ...page('toboganes-en-seco-y-resbaladillas', 'Toboganes en Seco y Resbaladillas') },
+  { title: 'Accesorios para Parques Aquáticos', cover: accesorios, file: pdf('ACCESORIOS-PARA-PARQUES-ACUATICOS'), size: '9 MB', pages: 48, ...page('accesorios-para-parques-acuaticos', 'Catálogo de Accesorios') },
 ]

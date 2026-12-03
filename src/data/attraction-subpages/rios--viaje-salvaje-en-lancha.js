@@ -1,0 +1,14 @@
+// /rios/viaje-salvaje-en-lancha/ — content extracted from the original WordPress page (texts unchanged; all-caps titles in normal case).
+const f = import.meta.glob('/src/assets/images/attraction-subpages/rios--viaje-salvaje-en-lancha/*.webp', { eager: true, import: 'default' })
+
+export default {
+  name: "Ríos Viaje Salvaje en Lancha",
+  parent: {"name": "Ríos Lentos y Rápidos", "path": "/rios/"},
+  seo: { title: "Ríos Viaje Salvaje en Lancha | Aventura Extrema en Agua 🌊 AQUAKITA", description: "Vive la adrenalina con el Viaje Salvaje en Lancha, una atracción acuática emocionante con giros y rápidos. ¡Haz de tu parque el destino favorito de la diversión!", image: '/og/rios--viaje-salvaje-en-lancha.webp' },
+  hero: { title: "Ríos Viaje Salvaje en Lancha: ¡La aventura que tu parque necesita!", text: null, image: { src: f['/src/assets/images/attraction-subpages/rios--viaje-salvaje-en-lancha/hero.webp'], width: 600, height: 400 } },
+  intro: { icon: { src: f['/src/assets/images/attraction-subpages/rios--viaje-salvaje-en-lancha/icon.webp'], width: 150, height: 150 }, image: { src: f['/src/assets/images/attraction-subpages/rios--viaje-salvaje-en-lancha/intro.webp'], width: 600, height: 400 }, video: null, html: "<p>En <strong>AQUAKITA</strong>, creamos atracciones que despiertan la adrenalina y garantizan diversión sin límites. Con nuestro <strong>Río Viaje Salvaje en Lancha</strong>, llevamos la emoción de los rápidos a otro nivel, combinando <strong>velocidad, giros inesperados y descensos sorprendentes</strong> para ofrecer a los visitantes una experiencia única en el agua.</p>" },
+  blocks: [
+    { type: 'gallery', title: "¿Por qué elegir el Río Viaje Salvaje en Lancha?", html: "<p>Los <strong>ríos de aventura en lancha</strong> son una de las atracciones más buscadas en parques acuáticos porque brindan una experiencia interactiva que <strong>despierta emociones en cada curva y descenso</strong>.</p>", images: [{ src: f['/src/assets/images/attraction-subpages/rios--viaje-salvaje-en-lancha/g1-01.webp'], width: 600, height: 400 }, { src: f['/src/assets/images/attraction-subpages/rios--viaje-salvaje-en-lancha/g1-02.webp'], width: 600, height: 400 }, { src: f['/src/assets/images/attraction-subpages/rios--viaje-salvaje-en-lancha/g1-03.webp'], width: 600, height: 400 }].map((image, i) => ({ ...image, alt: "¿Por qué elegir el Río Viaje Salvaje en Lancha?" + ` – imagen ${i + 1}` })) },
+  ],
+  cta: { title: "¡El Viaje Salvaje en Lancha es la atracción que cambiará la forma de vivir la emoción en el agua!", description: "Transforma el Viaje Salvaje en Lancha en una experiencia inigualable con opciones de personalización que harán que tu parque destaque.", image: { src: f['/src/assets/images/attraction-subpages/rios--viaje-salvaje-en-lancha/cta.webp'], width: 1920, height: 1080 }, video: {"id": "SlRgM1ohId4", "start": 0, "end": 35} },
+}

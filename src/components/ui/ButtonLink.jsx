@@ -13,7 +13,8 @@ const VARIANTS = {
 export default function ButtonLink({ to, variant = 'accent', size = 'lg', className = '', children, ...props }) {
   const classes = `btn ${size === 'lg' ? 'btn-lg' : ''} ${VARIANTS[variant]} ${className}`
   // Absolute URLs, tel:/mailto: and in-page anchors (#contacto) are plain links.
-  const isExternal = /^(https?:|tel:|mailto:|#)/.test(to)
+  // Static files (e.g. the catalog PDFs) also skip the router.
+  const isExternal = /^(https?:|tel:|mailto:|#)/.test(to) || /\.\w{2,4}$/.test(to)
 
   return isExternal ? (
     <a href={to} className={classes} {...props}>

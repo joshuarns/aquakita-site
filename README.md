@@ -102,13 +102,22 @@ Si el sitio debe vivir en una subcarpeta: `APP_BASE=/carpeta/ npm run build` y a
 
 - Dar de alta `https://aquakita.com/sitemap.xml` en Google Search Console tras publicar.
 
-- Páginas migradas (73), es decir todo el sitio en español: Inicio, Contacto, Aviso de Privacidad, Proyectos y sus 24 páginas de detalle,
-  Catálogos, Expos, Accesorios, Diseño y Construcción, Mantenimiento, las 9 de atracciones (Toboganes, Toboganes en Seco,
-  Super Line, Albercas, Albercas de Surf, Ríos, Interactivos, Áreas Infantiles, Estructuras Temáticas) y sus 31 sub-páginas.
+- Páginas migradas (108): todas las URLs del sitemap de WordPress en español.
+  - Inicio, Contacto, Aviso de Privacidad, Proyectos + 24 detalles, Catálogos + 7 páginas de catálogo, Expos,
+    Accesorios, Diseño y Construcción, Mantenimiento, las 9 de atracciones y sus 33 sub-páginas.
+  - 26 landing pages de campaña (`/landing-page/<slug>/`), sin header ni footer como en WordPress.
   - Atracciones: plantilla `src/pages/attractions/AttractionPage.jsx`; datos en `src/data/attractionPages.js` y un módulo por
     sub-página en `src/data/attraction-subpages/` (`--` en el nombre del archivo = `/` en la URL).
-  - Proyectos: plantilla `src/pages/projects/ProjectDetailPage.jsx`; un módulo por proyecto en `src/data/project-details/<slug>.js`.
-  - En ambos casos las rutas, el prerender y el sitemap se generan solos con `import.meta.glob`: basta con crear el archivo.
+  - Proyectos: `src/pages/projects/ProjectDetailPage.jsx` + `src/data/project-details/<slug>.js`.
+  - Catálogos: `src/pages/catalogs/CatalogDetailPage.jsx` (PDF incrustado + descarga); datos en `src/data/catalogs.js`.
+    En WordPress estas páginas mostraban el shortcode roto `[3d-flip-book …]`.
+  - Landings: `src/pages/landing/LandingPage.jsx` + bloques en `src/components/landing/`; cada página es una lista de
+    bloques en `src/data/landings/<slug>.js` (hero con formulario, cifras, texto+imagen, tarjetas, checklist, banner,
+    formulario final, FAQ con JSON-LD FAQPage, etc.). Los botones "Cotizar" rellenan el formulario con el producto.
+    `diseno-parques-acuaticos` conserva los formularios y el widget del CRM (crm.proyectopublicitario.com) y sus
+    secciones HTML hechas a mano.
+  - Las rutas, el prerender y el sitemap se generan solos con `import.meta.glob`: basta con crear el archivo de datos.
+- El formulario envía también el campo `origen` (URL de la página) para saber de qué landing llegó cada lead.
 - Las URLs conservan el formato de WordPress (`/pagina/` con diagonal final); `.htaccess`
   redirige con 301 la versión sin diagonal, igual que WordPress.
 - Los idiomas (EN/BR/KR/AR/FR) siguen apuntando al WordPress actual.

@@ -72,6 +72,10 @@ $lines[] = '';
 $lines[] = '¿En qué producto está interesado?';
 $lines[] = $product !== '' ? $product : '—';
 $lines[] = '';
+$sourcePage = $clean('origen', 200);
+if ($sourcePage !== '') {
+    $lines[] = 'Página: ' . $sourcePage;
+}
 $lines[] = 'Enviado desde: ' . ($_SERVER['HTTP_REFERER'] ?? $host);
 
 $headers = [

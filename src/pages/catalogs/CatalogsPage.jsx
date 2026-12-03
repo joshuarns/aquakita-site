@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import Seo from '@/components/seo/Seo'
 import SlideIcon from '@/components/icons/SlideIcon'
 import ContactSection from '@/components/sections/ContactSection'
@@ -58,7 +59,7 @@ export default function CatalogsPage() {
             >
               <IconDivider icon={<SlideIcon />} align="start" className="text-[#231f20]" />
               <h2 className="min-h-[56px] text-card font-bold text-primary max-md:min-h-0">{catalog.title}</h2>
-              <a href={catalog.file} target="_blank" rel="noopener" className="group block overflow-hidden" tabIndex={-1} aria-hidden="true">
+              <Link to={catalog.path} className="group block overflow-hidden" tabIndex={-1} aria-hidden="true">
                 <img
                   src={catalog.cover}
                   alt=""
@@ -68,7 +69,7 @@ export default function CatalogsPage() {
                   decoding="async"
                   className="w-full transition-transform duration-500 group-hover:scale-[1.03]"
                 />
-              </a>
+              </Link>
               <div className="px-[10px] pt-[10px] text-center">
                 <a
                   href={catalog.file}

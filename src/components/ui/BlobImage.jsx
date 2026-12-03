@@ -1,7 +1,10 @@
 import blob from '@/assets/images/masks/blob.svg'
 
-/** Photo clipped with the organic "blob" mask used across the attraction pages. */
-export default function BlobImage({ src, alt, width, height, className = '', priority = false }) {
+/**
+ * Photo clipped with the organic "blob" mask used across the attraction pages.
+ * `mask` swaps in another shape (the landing pages use ElementsKit's shape-1 / shape-8).
+ */
+export default function BlobImage({ src, alt, width, height, className = '', priority = false, mask = blob }) {
   return (
     <img
       src={src}
@@ -12,8 +15,8 @@ export default function BlobImage({ src, alt, width, height, className = '', pri
       decoding="async"
       className={`block h-auto w-full object-cover ${className}`}
       style={{
-        maskImage: `url("${blob}")`,
-        WebkitMaskImage: `url("${blob}")`,
+        maskImage: `url("${mask}")`,
+        WebkitMaskImage: `url("${mask}")`,
         maskSize: 'contain',
         WebkitMaskSize: 'contain',
         maskRepeat: 'no-repeat',
