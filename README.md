@@ -1,0 +1,114 @@
+# Aquakita — sitio web (React)
+
+Réplica en React del sitio [aquakita.com](https://aquakita.com/) (antes WordPress + Elementor),
+lista para publicarse como sitio estático en **cPanel**.
+
+## Stack
+
+| Área | Tecnología |
+| --- | --- |
+| UI | React 19 (document metadata, `useActionState`, `useFormStatus`) |
+| Router | React Router 8 (data router, rutas con `lazy` / code-splitting) |
+| Estilos | Tailwind CSS 4 (tokens en `@theme`, sin archivo de config) |
+| Build | Vite 8 |
+| Lint | oxlint |
+| Fuentes | Montserrat + Inter auto-hospedadas (`@fontsource-variable`) |
+| Formulario | Endpoint PHP 8.1+ (`public/api/contact.php`) que corre en el mismo cPanel |
+
+## Scripts
+
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm run build     # build + prerenderizado → /dist listo para subir
+npm run build:spa # solo el build del cliente (sin prerender)
+npm run preview   # sirve /dist localmente
+npm run lint
+```
+
+## Estructura
+
+```
+src/
+├── main.jsx                  # arranque en el navegador (hidrata si la página viene prerenderizada)
+├── entry-server.jsx          # render en build time para el prerenderizado
+├── app/routes.jsx            # rutas (cada página es un chunk lazy; `handle.prerender` = generar HTML)
+├── layouts/RootLayout.jsx    # header + footer + widgets flotantes
+├── pages/
+│   ├── home/
+│   │   ├── HomePage.jsx      # SEO de la página + orden de secciones
+│   │   └── sections/         # Hero, Stats, About, Attractions, Projects, Turnkey, Contact
+│   ├── NotFoundPage.jsx      # páginas aún no migradas
+│   └── RouteError.jsx
+├── components/
+│   ├── layout/               # Header, Footer, LanguageSwitcher, FloatingContact, WhatsAppChat
+│   ├── ui/                   # WaveShape, IconDivider, ButtonLink, Reveal, LogoCarousel, Lightbox, YouTubeBackground
+│   ├── forms/ContactForm.jsx
+│   ├── seo/Seo.jsx           # title, description, canonical, Open Graph, hreflang, JSON-LD
+│   └── icons/                # Icon + registro de SVGs (sin icon-fonts)
+├── data/                     # contenido: site.js (navegación, oficinas, contacto) y home.js
+├── hooks/  lib/
+├── styles/index.css          # Tailwind + tokens de marca (colores, tipografías, breakpoints)
+└── assets/images/            # todas las imágenes descargadas del sitio original
+scripts/prerender.mjs         # genera el HTML de cada página, spa.html y sitemap.xml
+public/
+├── .htaccess                 # HTTPS, páginas prerenderizadas, fallback SPA, caché y compresión
+├── api/contact.php           # envío del formulario por correo
+└── api/config.php            # destinatario, remitente y límites del formulario
+```
+
+**Regla de diseño — tipografía en múltiplos de 8.** Todos los tamaños de fuente son 16, 24, 32,
+40, 48 o 56 px (escritorio, tablet y móvil). Usa los tokens `text-16 … text-56` o las utilidades
+de rol de `src/styles/index.css` (`text-hero-xl`, `.title-section` = 40/32/24, `text-card`,
+`text-body`…). `npm run lint` falla si aparece un tamaño fuera de la escala (`text-[15px]`, etc.).
+
+El contenido (textos, enlaces, imágenes) vive en `src/data/`; los componentes solo lo pintan.
+Los tokens de diseño replican el kit global de Elementor (`#0597D3`, `#EBB500`, `#085C7E`,
+`#222222`, `#E9EAF2`; Montserrat/Inter) y los breakpoints de Elementor (767 / 1024 px).
+
+## SEO y prerenderizado
+
+`npm run build` genera el HTML real de cada página marcada con `handle: { prerender: '/ruta' }`
+en `src/app/routes.jsx`, así buscadores y redes sociales reciben el contenido completo sin
+ejecutar JavaScript; después React "hidrata" ese HTML en el navegador.
+
+- `dist/index.html` → home prerenderizado · `dist/<ruta>.html` → otras páginas prerenderizadas
+- `dist/spa.html` → shell vacío para rutas que aún no se prerenderizan
+- `dist/sitemap.xml` y `dist/robots.txt` se generan con las rutas prerenderizadas
+- Cada página declara sus metadatos con `<Seo />` (React 19 los mueve al `<head>`).
+
+Al migrar una página nueva: créala, agrégale `<Seo />` y `handle: { prerender: '/ruta' }`.
+El código que use `window`/`document` debe ir dentro de `useEffect` (o `useIsClient`) para
+que el prerenderizado no falle. Nota: `npm run preview` responde con el home a cualquier
+ruta desconocida; en cPanel el `.htaccess` usa `spa.html`, que es el comportamiento real.
+
+## Publicar en cPanel
+
+1. `npm run build`
+2. Sube **el contenido** de `dist/` (incluye `.htaccess`, `spa.html`, `sitemap.xml` y `api/`) a `public_html/`.
+   - En el Administrador de archivos activa "Mostrar archivos ocultos" para ver `.htaccess`.
+3. Edita `public_html/api/config.php` si cambian el correo destino o el remitente
+   (el remitente debe ser una cuenta del dominio para que el correo no se marque como spam).
+
+Si el sitio debe vivir en una subcarpeta: `APP_BASE=/carpeta/ npm run build` y ajusta
+`RewriteBase` en `.htaccess`.
+
+## Pendiente
+
+- Los 7 catálogos PDF están en `public/wp-content/uploads/2025/05/`, con la misma ruta que en WordPress
+  para no romper los enlaces indexados. Se comprimieron de 211 MB a 75 MB: cada página es una imagen
+  exportada de PowerPoint, que se redujo de ~2480 px a 1400 px en JPEG calidad 60 (≈136 ppi, legible en
+  pantalla). Si se necesita una versión para imprenta, hay que usar los archivos originales del diseñador.
+
+- Dar de alta `https://aquakita.com/sitemap.xml` en Google Search Console tras publicar.
+
+- Páginas migradas (73), es decir todo el sitio en español: Inicio, Contacto, Aviso de Privacidad, Proyectos y sus 24 páginas de detalle,
+  Catálogos, Expos, Accesorios, Diseño y Construcción, Mantenimiento, las 9 de atracciones (Toboganes, Toboganes en Seco,
+  Super Line, Albercas, Albercas de Surf, Ríos, Interactivos, Áreas Infantiles, Estructuras Temáticas) y sus 31 sub-páginas.
+  - Atracciones: plantilla `src/pages/attractions/AttractionPage.jsx`; datos en `src/data/attractionPages.js` y un módulo por
+    sub-página en `src/data/attraction-subpages/` (`--` en el nombre del archivo = `/` en la URL).
+  - Proyectos: plantilla `src/pages/projects/ProjectDetailPage.jsx`; un módulo por proyecto en `src/data/project-details/<slug>.js`.
+  - En ambos casos las rutas, el prerender y el sitemap se generan solos con `import.meta.glob`: basta con crear el archivo.
+- Las URLs conservan el formato de WordPress (`/pagina/` con diagonal final); `.htaccess`
+  redirige con 301 la versión sin diagonal, igual que WordPress.
+- Los idiomas (EN/BR/KR/AR/FR) siguen apuntando al WordPress actual.
