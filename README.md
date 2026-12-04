@@ -24,6 +24,7 @@ npm run build     # build + prerenderizado → /dist listo para subir
 npm run build:spa # solo el build del cliente (sin prerender)
 npm run preview   # sirve /dist localmente
 npm run lint
+npm run inventory # inventario de páginas → reports/paginas.json (después de build)
 ```
 
 ## Estructura
@@ -51,6 +52,7 @@ src/
 ├── styles/index.css          # Tailwind + tokens de marca (colores, tipografías, breakpoints)
 └── assets/images/            # todas las imágenes descargadas del sitio original
 scripts/prerender.mjs         # genera el HTML de cada página, spa.html y sitemap.xml
+scripts/inventory.mjs         # inventario de páginas (tipo, título SEO, archivo fuente) para el dashboard
 public/
 ├── .htaccess                 # HTTPS, páginas prerenderizadas, fallback SPA, caché y compresión
 ├── api/contact.php           # envío del formulario por correo
@@ -81,6 +83,14 @@ Al migrar una página nueva: créala, agrégale `<Seo />` y `handle: { prerender
 El código que use `window`/`document` debe ir dentro de `useEffect` (o `useIsClient`) para
 que el prerenderizado no falle. Nota: `npm run preview` responde con el home a cualquier
 ruta desconocida; en cPanel el `.htaccess` usa `spa.html`, que es el comportamiento real.
+
+## Inventario de páginas
+
+`npm run inventory` (después de `npm run build`) escribe `reports/paginas.json`: una fila por URL
+del sitemap con su tipo (página fija, atracción, sub-página, proyecto, catálogo o landing), título y
+descripción SEO y el archivo de `src/` que tiene su contenido. Es el archivo de datos del dashboard
+"Aquakita — Inventario de páginas y landings"; para actualizarlo, súbelo de nuevo en el panel Sources
+del dashboard (Editar / reemplazar archivo). `reports/` no se versiona.
 
 ## Publicar en cPanel
 
