@@ -11,6 +11,8 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { buildInventory } from './inventory.mjs'
+import { renderInventoryPage } from './inventory-page.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
@@ -65,6 +67,12 @@ ${prerenderPaths.map((p) => `  <url><loc>${SITE_URL}${p}</loc><lastmod>${today}<
 `
 await writeFile(join(dist, 'sitemap.xml'), sitemap)
 await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`)
+
+// Internal inventory page (/inventario/): not in the sitemap, marked noindex.
+const inventory = await buildInventory({ root, dist })
+await mkdir(join(dist, 'inventario'), { recursive: true })
+await writeFile(join(dist, 'inventario', 'index.html'), renderInventoryPage(inventory, { base }))
+console.log(`  inventario/index.html with ${inventory.length} page(s)`)
 
 await rm(ssrDir, { recursive: true, force: true })
 console.log(`  sitemap.xml with ${prerenderPaths.length} URL(s)`)

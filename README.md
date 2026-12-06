@@ -86,7 +86,13 @@ ruta desconocida; en cPanel el `.htaccess` usa `spa.html`, que es el comportamie
 
 ## Inventario de páginas
 
-`npm run inventory` (después de `npm run build`) escribe `reports/paginas.json`: una fila por URL
+Cada `npm run build` publica la página interna **`/inventario/`** (p. ej.
+`https://aquakita.com/inventario/`): tabla de todas las páginas con su tipo, título SEO y archivo
+fuente, con búsqueda y filtro por tipo. Es HTML estático generado por `scripts/inventory-page.mjs`,
+lleva `noindex` y no aparece en el sitemap. Si no debe ser pública, protégela en cPanel con
+"Privacidad de directorios" sobre la carpeta `inventario/`.
+
+Además, `npm run inventory` (después de `npm run build`) escribe `reports/paginas.json`: una fila por URL
 del sitemap con su tipo (página fija, atracción, sub-página, proyecto, catálogo o landing), título y
 descripción SEO y el archivo de `src/` que tiene su contenido. Es el archivo de datos del dashboard
 "Aquakita — Inventario de páginas y landings"; para actualizarlo, súbelo de nuevo en el panel Sources
