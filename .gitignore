@@ -2,6 +2,7 @@ node_modules
 dist
 dist-ssr
 reports
+release
 *.local
 .env
 .DS_Store
