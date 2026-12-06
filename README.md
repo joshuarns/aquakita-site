@@ -100,8 +100,9 @@ del dashboard (Editar / reemplazar archivo). `reports/` no se versiona.
 3. Edita `public_html/api/config.php` si cambian el correo destino o el remitente
    (el remitente debe ser una cuenta del dominio para que el correo no se marque como spam).
 
-Si el sitio debe vivir en una subcarpeta: `APP_BASE=/carpeta/ npm run build` y ajusta
-`RewriteBase` en `.htaccess`.
+Si el sitio debe vivir en una subcarpeta (p. ej. un sitio de pruebas en
+`proyectopublicitario.com/aquakita/`): `APP_BASE=/aquakita/ npm run build`. Los enlaces, assets,
+PDFs, el formulario y el `RewriteBase` del `.htaccess` se ajustan solos; sube `dist/` a esa carpeta.
 
 ## Pendiente
 

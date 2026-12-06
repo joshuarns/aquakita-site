@@ -63,7 +63,7 @@ export const navigation = [
 
 /** Language switcher — each language lives in its own WordPress install for now. */
 export const languages = [
-  { code: 'es', label: 'Español', flag: flagMx, href: '/' },
+  { code: 'es', label: 'Español', flag: flagMx, href: import.meta.env.BASE_URL },
   { code: 'en', label: 'English', flag: flagUs, href: 'https://aquakita.com/en/' },
   { code: 'pt', label: 'Português', flag: flagBr, href: 'https://aquakita.com/br/' },
   { code: 'ko', label: '한국어', flag: flagKr, href: 'https://aquakita.com/kr/' },

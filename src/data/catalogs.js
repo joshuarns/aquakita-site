@@ -10,7 +10,7 @@ import accesorios from '@/assets/images/catalogs/accesorios-para-parques-acuatic
  * Downloadable catalogs. The PDFs live in public/ under the SAME path WordPress used
  * (/wp-content/uploads/2025/05/…) so links already indexed by Google keep working.
  */
-const pdf = (file) => `/wp-content/uploads/2025/05/${file}.pdf`
+const pdf = (file) => `${import.meta.env.BASE_URL}wp-content/uploads/2025/05/${file}.pdf`
 
 const heroes = import.meta.glob('/src/assets/images/catalogs/hero-*.webp', { eager: true, import: 'default' })
 const hero = (slug) => heroes[`/src/assets/images/catalogs/hero-${slug}.webp`]

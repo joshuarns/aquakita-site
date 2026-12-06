@@ -8,8 +8,10 @@ export { prerenderPaths } from '@/app/routes'
 
 /** Renders one route to HTML at build time (used by scripts/prerender.mjs). */
 export async function render(path) {
-  const handler = createStaticHandler(routes)
-  const context = await handler.query(new Request(new URL(path, SITE_URL)))
+  // Same basename as the browser router (src/main.jsx), so links include APP_BASE.
+  const basename = import.meta.env.BASE_URL
+  const handler = createStaticHandler(routes, { basename })
+  const context = await handler.query(new Request(new URL(basename + path.slice(1), SITE_URL)))
   if (context instanceof Response) throw new Error(`Unexpected redirect while prerendering ${path}`)
 
   const router = createStaticRouter(handler.dataRoutes, context)

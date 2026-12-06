@@ -20,6 +20,14 @@ const SITE_URL = 'https://aquakita.com'
 const { render, prerenderPaths } = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href)
 
 const template = await readFile(join(dist, 'index.html'), 'utf8')
+
+// Sub-folder deploys (APP_BASE=/carpeta/ npm run build): point .htaccess at that folder.
+const base = process.env.APP_BASE || '/'
+if (base !== '/') {
+  const htaccess = join(dist, '.htaccess')
+  await writeFile(htaccess, (await readFile(htaccess, 'utf8')).replace(/^(\s*RewriteBase )\/$/m, `$1${base}`))
+  console.log(`  .htaccess → RewriteBase ${base}`)
+}
 await writeFile(join(dist, 'spa.html'), template)
 
 // Tags React 19 hoists to <head> on the client. In a fragment render they come out inline,
