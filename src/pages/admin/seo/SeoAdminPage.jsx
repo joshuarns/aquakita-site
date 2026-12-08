@@ -1,36 +1,39 @@
-import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useActionState, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { attractionPaths, attractionSubPaths, landingPaths, prerenderPaths, projectPaths } from '@/app/routes'
-import { catalogs } from '@/data/catalogs'
-import logo from '@/assets/images/brand/logo-header.png'
+import logo from '@/assets/images/brand/logo.png'
 import { scoreStatus } from './analysis'
-import { getSession, getStore, post } from './api'
+import { getReport, getSession, getStore, post } from './api'
+import Overview from './Overview'
+import { ALL_PAGES, GROUPS, isEdited, pageName } from './pages'
 import SeoEditor from './SeoEditor'
-import { StatusDot } from './StatusDot'
-
-/** Every prerendered page, grouped like the site sections. New pages show up automatically. */
-function groupPages() {
-  const groups = [
-    ['Atracciones', new Set([...attractionPaths, ...attractionSubPaths])],
-    ['Proyectos', new Set(projectPaths)],
-    ['Catálogos', new Set(catalogs.map((c) => c.path))],
-    ['Landing pages', new Set(landingPaths)],
-  ]
-  const main = prerenderPaths.filter((path) => !groups.some(([, set]) => set.has(path)))
-  return [['Páginas principales', main], ...groups.map(([name, set]) => [name, prerenderPaths.filter((path) => set.has(path))])]
-}
+import { Button, StatusDot, Toast } from './ui'
 
 const FILTERS = {
-  all: ['Todas', () => true],
-  bad: ['Con problemas', (e) => scoreStatus(e?.score) === 'bad'],
-  none: ['Sin analizar', (e) => e?.score == null],
-  edited: ['Editadas', (e) => Boolean(e && (e.title || e.description || e.ogTitle || e.ogDescription || e.ogImage || e.canonical))],
-  noindex: ['noindex', (e) => Boolean(e?.noindex)],
+  all: { label: 'Todas', test: () => true },
+  bad: { label: 'Problemas', test: (_, r) => scoreStatus(r?.score) === 'bad' },
+  ok: { label: 'Mejorables', test: (_, r) => scoreStatus(r?.score) === 'ok' },
+  good: { label: 'Bien', test: (_, r) => scoreStatus(r?.score) === 'good' },
+  none: { label: 'Sin analizar', test: (_, r) => r?.score == null },
+  edited: { label: 'Editadas', test: (e) => isEdited(e) },
 }
+const QUICK_FILTERS = ['all', 'bad', 'none', 'edited']
 
-const label = (path) => (path === '/' ? 'Inicio' : decodeURI(path).split('/').filter(Boolean).at(-1).replaceAll('-', ' '))
+const Head = () => (
+  <>
+    <title>Panel SEO | Aquakita</title>
+    <meta name="robots" content="noindex, nofollow" />
+  </>
+)
 
-function Login({ onLogin, configured }) {
+/** Water line at the bottom of the login screen: the one decorative touch of the panel. */
+const Waves = () => (
+  <svg aria-hidden="true" viewBox="0 0 1440 160" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-40 w-full">
+    <path d="M0 80c240-40 480-40 720 0s480 40 720 0v80H0z" className="fill-primary/20" />
+    <path d="M0 110c200-30 440-30 720 0s520 30 720 0v50H0z" className="fill-primary/40" />
+  </svg>
+)
+
+function Login({ configured, onLogin }) {
   const [error, action, pending] = useActionState(async (_, formData) => {
     try {
       await post('login', { password: formData.get('password') })
@@ -42,58 +45,177 @@ function Login({ onLogin, configured }) {
   }, '')
 
   return (
-    <div className="grid min-h-screen place-items-center bg-mist px-4">
-      <form action={action} className="w-full max-w-[400px] rounded-xl bg-white p-8 shadow-panel">
-        <img src={logo} alt="Aquakita" className="mx-auto mb-6 h-12 w-auto" />
-        <h1 className="mb-6 text-center text-24">Panel SEO</h1>
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-lagoon px-4 py-16">
+      <Waves />
+      <form action={action} className="relative w-full max-w-[400px] rounded-2xl bg-white p-8 shadow-panel sm:p-10">
+        <img src={logo} alt="Aquakita" className="mb-6 h-20 w-auto" />
+        <h1 className="mb-2 text-24 text-lagoon">Panel SEO</h1>
         {configured ? (
           <>
-            <label htmlFor="password" className="mb-1 block text-16 font-semibold">
+            <p className="mb-6 text-16 text-muted">Entra para editar cómo aparecen las páginas del sitio en Google y en redes sociales.</p>
+            <label htmlFor="password" className="mb-2 block text-16 font-semibold text-ink">
               Contraseña
             </label>
-            <input id="password" name="password" type="password" required autoFocus autoComplete="current-password" className="mb-4 w-full rounded-lg border border-gray-ui px-3 py-2 text-16 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
+            <input
+              id="password"
+              name="password"
+              type="password"
+              required
+              autoComplete="current-password"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'login-error' : undefined}
+              className="mb-4 h-12 w-full rounded-lg border border-line px-3 text-16 outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 aria-invalid:border-bad"
+            />
             {error && (
-              <p role="alert" className="mb-4 text-16 text-[#a12020]">
+              <p id="login-error" role="alert" className="mb-4 text-16 text-bad">
                 {error}
               </p>
             )}
-            <button disabled={pending} className="w-full rounded-lg bg-primary py-2 text-16 font-semibold text-white hover:bg-accent disabled:opacity-50">
+            <Button type="submit" variant="primary" disabled={pending} className="h-12 w-full">
               {pending ? 'Entrando…' : 'Entrar'}
-            </button>
+            </Button>
           </>
         ) : (
-          <p className="text-16 text-ink/80">
-            El panel todavía no tiene contraseña. En cPanel, edita <code className="rounded bg-mist px-1">public_html/api/seo-config.php</code> y sigue las instrucciones del archivo.
+          <p className="text-16 text-muted">
+            El panel aún no tiene contraseña. Agrégala en <code className="rounded bg-canvas px-1 text-ink">api/seo-config.php</code> desde el Administrador de archivos de cPanel; el archivo explica cómo.
           </p>
         )}
       </form>
-    </div>
+    </main>
+  )
+}
+
+function Sidebar({ store, report, selected, filter, setFilter, query, setQuery, onSelect, onOverview, dev, actions }) {
+  const q = query.trim().toLowerCase()
+  const visible = (path) => FILTERS[filter].test(store.pages[path], report[path]) && (!q || path.includes(q) || pageName(path, report[path]).toLowerCase().includes(q) || store.pages[path]?.focusKeyword?.toLowerCase().includes(q))
+  const shown = ALL_PAGES.filter(visible).length
+  const list = useRef(null)
+
+  // Keep the open page visible in the list (e.g. when it was opened from the overview).
+  useEffect(() => {
+    list.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
+
+  return (
+    <aside className={`flex-col bg-lagoon text-white lg:sticky lg:top-0 lg:flex lg:h-screen ${selected ? 'hidden' : 'flex'}`}>
+      <div className="flex items-center gap-3 px-5 pt-5 pb-4">
+        <img src={logo} alt="" className="h-10 w-auto" />
+        <span className="text-16 font-semibold">Panel SEO</span>
+        {dev && (
+          <span className="ml-auto rounded bg-secondary px-2 text-16 text-ink" title="En desarrollo los cambios se guardan en seo/seo.json">
+            Local
+          </span>
+        )}
+      </div>
+
+      <div className="px-3">
+        <button
+          type="button"
+          onClick={onOverview}
+          aria-current={!selected ? 'page' : undefined}
+          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-16 transition-colors ${!selected ? 'bg-white/15 font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="M2 13V8M6 13V4M10 13V7M14 13V2" />
+          </svg>
+          Resumen del sitio
+        </button>
+      </div>
+
+      <div className="grid gap-3 border-b border-white/10 px-5 pt-5 pb-4">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar página o frase clave"
+          aria-label="Buscar páginas"
+          className="h-10 w-full rounded-lg bg-white/10 px-3 text-16 text-white outline-none placeholder:text-white/55 focus:bg-white/15 focus:ring-2 focus:ring-primary"
+        />
+        <div role="radiogroup" aria-label="Filtrar páginas" className="flex flex-wrap gap-2">
+          {[...QUICK_FILTERS, ...(QUICK_FILTERS.includes(filter) ? [] : [filter])].map((key) => {
+            const active = filter === key
+            return (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setFilter(active && key !== 'all' ? 'all' : key)}
+                className={`rounded-full px-3 py-1 text-16 transition-colors focus-visible:outline-2 focus-visible:outline-primary ${active ? 'bg-white text-lagoon' : 'bg-white/10 text-white/80 hover:bg-white/15 hover:text-white'}`}
+              >
+                {FILTERS[key].label}
+              </button>
+            )
+          })}
+        </div>
+        <p className="text-16 text-white/60" aria-live="polite">
+          {shown === ALL_PAGES.length ? `${shown} páginas` : `${shown} de ${ALL_PAGES.length} páginas`}
+        </p>
+      </div>
+
+      <nav ref={list} aria-label="Páginas del sitio" className="flex-1 overflow-y-auto px-3 py-3 [scrollbar-color:rgb(255_255_255/0.2)_transparent]">
+        {GROUPS.map(([name, paths]) => {
+          const items = paths.filter(visible)
+          if (!items.length) return null
+          return (
+            <div key={name} className="mb-4">
+              <p className="px-3 py-1 text-16 text-white/55">{name}</p>
+              <ul>
+                {items.map((path) => {
+                  const r = report[path]
+                  const active = selected === path
+                  return (
+                    <li key={path}>
+                      <button
+                        type="button"
+                        onClick={() => onSelect(path)}
+                        aria-current={active ? 'page' : undefined}
+                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary ${active ? 'bg-white text-lagoon' : 'text-white/85 hover:bg-white/10 hover:text-white'}`}
+                      >
+                        <StatusDot status={scoreStatus(r?.score)} />
+                        <span className="min-w-0 flex-1 truncate text-16">{pageName(path, r)}</span>
+                        {store.pages[path]?.noindex && <span className={`text-16 ${active ? 'text-bad' : 'text-white/55'}`}>noindex</span>}
+                        <span className={`w-8 text-right text-16 tabular-nums ${active ? 'text-muted' : 'text-white/55'}`}>{r?.score ?? ''}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )
+        })}
+        {shown === 0 && <p className="px-3 py-6 text-16 text-white/70">Ninguna página coincide con la búsqueda o el filtro.</p>}
+      </nav>
+
+      <div className="flex flex-wrap gap-1 border-t border-white/10 px-3 py-3">{actions}</div>
+    </aside>
   )
 }
 
 export default function SeoAdminPage() {
   const [session, setSession] = useState({ status: 'loading' })
   const [store, setStore] = useState({ pages: {} })
+  const [report, setReport] = useState({})
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
-  const [notice, setNotice] = useState('')
+  const [toast, setToast] = useState(null)
   const dirty = useRef(false)
   const fileInput = useRef(null)
-  const groups = useMemo(() => groupPages(), [])
-  const selected = prerenderPaths.includes(params.get('p')) ? params.get('p') : null
+  const selected = ALL_PAGES.includes(params.get('p')) ? params.get('p') : null
 
   const refresh = useCallback(async () => {
     try {
       const s = await getSession()
       setSession({ status: s.authenticated ? 'in' : 'out', configured: s.configured, dev: s.dev })
-      if (s.authenticated) {
-        setStore(await getStore())
-        // After a new build is uploaded the HTML lost the overrides: re-apply them.
-        post('sync')
-          .then(({ synced }) => synced && setNotice(`Se reaplicó el SEO de ${synced} páginas tras la última publicación.`))
-          .catch(() => {})
-      }
+      if (!s.authenticated) return
+      const [storeData, reportData] = await Promise.all([getStore(), getReport().catch(() => ({}))])
+      setStore(storeData)
+      setReport(reportData)
+      // After a new build is uploaded the HTML lost the overrides: re-apply them.
+      post('sync')
+        .then(({ synced }) => synced && setToast({ message: `Se volvieron a aplicar los cambios de SEO en ${synced} páginas tras la última publicación.` }))
+        .catch(() => {})
     } catch (error) {
       setSession({ status: 'error', error: error.message })
     }
@@ -112,12 +234,27 @@ export default function SeoAdminPage() {
   const onDirtyChange = useCallback((value) => {
     dirty.current = value
   }, [])
-  const onSaved = useCallback((path, page) => setStore((s) => ({ ...s, pages: { ...s.pages, [path]: page } })), [])
+  const onSaved = useCallback((path, page, entry) => {
+    setStore((s) => ({ ...s, pages: { ...s.pages, [path]: page } }))
+    if (entry) setReport((r) => ({ ...r, [path]: { ...entry, checkedAt: new Date().toISOString() } }))
+  }, [])
+  const onReport = useCallback((path, entry) => {
+    setReport((r) => ({ ...r, [path]: { ...entry, checkedAt: new Date().toISOString() } }))
+  }, [])
+  const saveReport = useCallback(
+    (path, entry) => {
+      onReport(path, entry)
+      post('report', { pages: { [path]: entry } }).catch(() => {})
+    },
+    [onReport],
+  )
+  const closeToast = useCallback(() => setToast(null), [])
 
-  const select = (path) => {
-    if (dirty.current && !window.confirm('Hay cambios sin guardar. ¿Salir de esta página?')) return
+  const navigate = (path) => {
+    if (dirty.current && !window.confirm('Tienes cambios sin guardar en esta página. ¿Salir sin guardarlos?')) return
     dirty.current = false
-    setParams({ p: path })
+    setParams(path ? { p: path } : {})
+    window.scrollTo(0, 0)
   }
 
   const exportJson = () => {
@@ -125,151 +262,121 @@ export default function SeoAdminPage() {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'seo.json' })
     a.click()
     URL.revokeObjectURL(a.href)
+    setToast({ message: 'Se descargó seo.json. Guárdalo en la carpeta seo/ del proyecto para incluirlo en el próximo build.' })
   }
 
   const importJson = async (file) => {
     try {
       const data = JSON.parse(await file.text())
-      if (!window.confirm(`Se importarán ${Object.keys(data.pages ?? {}).length} páginas y se reemplazarán sus valores actuales. ¿Continuar?`)) return
+      const total = Object.keys(data.pages ?? {}).length
+      if (!window.confirm(`¿Importar ${total} páginas? Sus valores actuales se reemplazarán por los del archivo.`)) return
       const { imported } = await post('import', { pages: data.pages })
       setStore(await getStore())
-      setNotice(`Se importaron ${imported} páginas.`)
+      setToast({ message: `Se importaron ${imported} páginas.` })
     } catch (error) {
-      setNotice(`No se pudo importar: ${error.message}`)
+      setToast({ message: `No se pudo importar el archivo. ${error instanceof SyntaxError ? 'No es un JSON válido.' : error.message}`, error: true })
     }
   }
 
   const logout = async () => {
+    if (dirty.current && !window.confirm('Tienes cambios sin guardar. ¿Salir sin guardarlos?')) return
     await post('logout').catch(() => {})
     setSession((s) => ({ ...s, status: 'out' }))
   }
 
-  const head = (
-    <>
-      <title>Panel SEO | Aquakita</title>
-      <meta name="robots" content="noindex, nofollow" />
-    </>
-  )
-
-  if (session.status === 'loading') return <div className="grid min-h-screen place-items-center text-16 text-ink/60">{head}Cargando…</div>
-  if (session.status === 'error')
+  if (session.status === 'loading')
     return (
-      <div className="grid min-h-screen place-items-center px-4 text-center text-16">
-        {head}
-        <p className="max-w-[560px]">{session.error}</p>
+      <div className="grid min-h-screen place-items-center bg-canvas text-16 text-muted">
+        <Head />
+        Cargando el panel…
       </div>
     )
+
+  if (session.status === 'error')
+    return (
+      <div className="grid min-h-screen place-items-center bg-canvas px-4">
+        <Head />
+        <div className="max-w-[520px] rounded-xl bg-white p-8 text-center ring-1 ring-line">
+          <h1 className="mb-2 text-24 text-lagoon">No se pudo abrir el panel</h1>
+          <p className="mb-6 text-16 text-muted">{session.error}</p>
+          <Button variant="primary" onClick={refresh}>
+            Reintentar
+          </Button>
+        </div>
+      </div>
+    )
+
   if (session.status === 'out')
     return (
       <>
-        {head}
+        <Head />
         <Login configured={session.configured} onLogin={refresh} />
       </>
     )
 
-  const q = query.trim().toLowerCase()
-  const visible = (path) => FILTERS[filter][1](store.pages[path]) && (!q || path.includes(q) || store.pages[path]?.title?.toLowerCase().includes(q))
+  const sidebarAction = 'rounded-lg px-3 py-1 text-16 text-white/75 transition-colors hover:bg-white/10 hover:text-white'
 
   return (
-    <div className="min-h-screen bg-mist/60 font-body text-ink">
-      {head}
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-4 bg-accent px-6 text-white">
-        <img src={logo} alt="Aquakita" className="h-8 w-auto brightness-0 invert" />
-        <span className="text-16 font-semibold">Panel SEO</span>
-        {session.dev && <span className="rounded bg-secondary px-2 text-16 text-ink">Desarrollo · guarda en seo/seo.json</span>}
-        <div className="ml-auto flex items-center gap-2">
-          <button type="button" onClick={exportJson} className="rounded-lg px-3 py-1 text-16 hover:bg-white/10">
-            Exportar
-          </button>
-          <button type="button" onClick={() => fileInput.current.click()} className="rounded-lg px-3 py-1 text-16 hover:bg-white/10">
-            Importar
-          </button>
-          <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => {
-              if (e.target.files[0]) importJson(e.target.files[0])
-              e.target.value = ''
-            }}
+    <div className="min-h-screen bg-canvas font-body text-ink lg:grid lg:grid-cols-[320px_minmax(0,1fr)]">
+      <Head />
+      <Sidebar
+        store={store}
+        report={report}
+        selected={selected}
+        filter={filter}
+        setFilter={setFilter}
+        query={query}
+        setQuery={setQuery}
+        onSelect={navigate}
+        onOverview={() => navigate(null)}
+        dev={session.dev}
+        actions={
+          <>
+            <button type="button" onClick={exportJson} className={sidebarAction} title="Descarga todos los cambios de SEO como seo.json">
+              Exportar
+            </button>
+            <button type="button" onClick={() => fileInput.current.click()} className={sidebarAction} title="Carga un seo.json exportado antes">
+              Importar
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(e) => {
+                if (e.target.files[0]) importJson(e.target.files[0])
+                e.target.value = ''
+              }}
+            />
+            <a href={import.meta.env.BASE_URL} target="_blank" rel="noreferrer" className={`${sidebarAction} text-white/75`}>
+              Ver sitio
+            </a>
+            <button type="button" onClick={logout} className={`${sidebarAction} ml-auto`}>
+              Cerrar sesión
+            </button>
+          </>
+        }
+      />
+
+      <main className={selected ? '' : 'hidden lg:block'}>
+        {selected ? (
+          <SeoEditor
+            key={selected}
+            path={selected}
+            entry={store.pages[selected]}
+            reportEntry={report[selected]}
+            onSaved={onSaved}
+            onReport={saveReport}
+            onDirtyChange={onDirtyChange}
+            onToast={setToast}
+            onBack={() => navigate(null)}
           />
-          <a href={import.meta.env.BASE_URL} className="rounded-lg px-3 py-1 text-16 text-white hover:bg-white/10">
-            Ver sitio
-          </a>
-          <button type="button" onClick={logout} className="rounded-lg border border-white/40 px-3 py-1 text-16 hover:bg-white/10">
-            Salir
-          </button>
-        </div>
-      </header>
+        ) : (
+          <Overview store={store} report={report} onOpen={navigate} onFilter={setFilter} onReport={onReport} />
+        )}
+      </main>
 
-      {notice && (
-        <div role="status" className="flex items-center justify-between gap-4 bg-secondary/20 px-6 py-2 text-16">
-          {notice}
-          <button type="button" onClick={() => setNotice('')} aria-label="Cerrar aviso" className="px-2">
-            ✕
-          </button>
-        </div>
-      )}
-
-      <div className="lg:grid lg:grid-cols-[380px_1fr]">
-        <aside className="border-r border-gray-ui bg-white lg:sticky lg:top-16 lg:h-[calc(100vh-64px)] lg:overflow-y-auto">
-          <div className="sticky top-0 z-10 grid gap-2 border-b border-gray-ui bg-white p-4">
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Buscar entre ${prerenderPaths.length} páginas…`} aria-label="Buscar páginas" className="w-full rounded-lg border border-gray-ui px-3 py-2 text-16 outline-none focus:border-primary" />
-            <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar páginas" className="w-full rounded-lg border border-gray-ui bg-white px-3 py-2 text-16">
-              {Object.entries(FILTERS).map(([key, [name]]) => (
-                <option key={key} value={key}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <nav aria-label="Páginas del sitio" className="pb-6">
-            {groups.map(([name, paths]) => {
-              const shown = paths.filter(visible)
-              if (!shown.length) return null
-              return (
-                <div key={name}>
-                  <p className="bg-mist/60 px-4 py-1 text-16 font-semibold text-accent">
-                    {name} <span className="font-normal text-ink/50">({shown.length})</span>
-                  </p>
-                  <ul>
-                    {shown.map((path) => {
-                      const entry = store.pages[path]
-                      return (
-                        <li key={path}>
-                          <button
-                            type="button"
-                            onClick={() => select(path)}
-                            aria-current={selected === path ? 'page' : undefined}
-                            className={`flex w-full items-center gap-3 border-l-4 px-4 py-2 text-left transition ${selected === path ? 'border-primary bg-primary/10' : 'border-transparent hover:bg-mist/60'}`}
-                          >
-                            <StatusDot status={scoreStatus(entry?.score)} />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-16 capitalize">{label(path)}</span>
-                              <span className="block truncate text-16 text-ink/50">{entry?.focusKeyword || decodeURI(path)}</span>
-                            </span>
-                            {entry?.noindex && <span className="rounded bg-[#dc3232]/10 px-1 text-16 text-[#a12020]">noindex</span>}
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              )
-            })}
-          </nav>
-        </aside>
-
-        <main>
-          {selected ? (
-            <SeoEditor key={selected} path={selected} entry={store.pages[selected]} onSaved={onSaved} onDirtyChange={onDirtyChange} />
-          ) : (
-            <div className="grid min-h-[60vh] place-items-center px-6 text-center">
-              <div className="max-w-[520px]">
-                <h1 className="mb-4 text-32">Selecciona una página</h1>
-                <p className="text-16 text-ink/70">Elige una página en la lista para editar su título, meta descripción, frase clave, vista para redes sociales e indexación. El semáforo muestra la última puntuación guardada.</p>
-              </div>
-            </div>
-          )}
-        </main>
-      </div>
+      <Toast toast={toast} onClose={closeToast} />
     </div>
   )
 }

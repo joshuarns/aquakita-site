@@ -9,9 +9,11 @@
  *   GET  ?action=session         → { authenticated, configured, csrf }
  *   POST ?action=login           { password }
  *   POST ?action=logout
- *   POST ?action=save            { path, seo: {…}, defaults: { title, description, image }, score }
+ *   POST ?action=save            { path, seo: {…}, defaults: { title, description, image }, report: {…} }
  *   POST ?action=sync            re-applies every override to the HTML (run on every panel login)
  *   POST ?action=import          { pages: {…} }
+ *   GET  ?action=report          analysis results (score, page title…) of every page
+ *   POST ?action=report          { pages: { "/ruta/": { score, title, bad, ok, top } } }
  * Every POST except login needs the X-CSRF-Token header.
  */
 declare(strict_types=1);
@@ -25,6 +27,8 @@ $config = require __DIR__ . '/seo-config.php';
 const ROOT = __DIR__ . '/..';
 const STORE = ROOT . '/seo.json';
 const SEED = __DIR__ . '/data/seo-seed.json';
+// Analysis results live apart from seo.json so the file every visitor loads stays small.
+const REPORT = __DIR__ . '/data/seo-report.json';
 const FIELDS = ['title', 'description', 'focusKeyword', 'canonical', 'noindex', 'nofollow', 'ogTitle', 'ogDescription', 'ogImage'];
 
 function respond(int $status, array $data): never
@@ -70,6 +74,14 @@ if ($method === 'GET' && $action === 'session') {
     ]);
 }
 
+if ($method === 'GET' && $action === 'report') {
+    if (!$authenticated) {
+        fail(401, 'Tu sesión terminó. Vuelve a entrar para continuar.');
+    }
+    $report = is_file(REPORT) ? json_decode((string) file_get_contents(REPORT), true) : null;
+    respond(200, ['ok' => true, 'pages' => is_array($report['pages'] ?? null) ? $report['pages'] : []]);
+}
+
 if ($method !== 'POST') {
     fail(405, 'Método no permitido.');
 }
@@ -86,16 +98,16 @@ if ($action === 'login') {
     $hits = is_file($bucket) ? (json_decode((string) file_get_contents($bucket), true) ?: []) : [];
     $hits = array_values(array_filter($hits, fn ($t) => $t > $now - $config['login_limit']['window']));
     if (count($hits) >= $config['login_limit']['max']) {
-        fail(429, 'Demasiados intentos. Espera unos minutos.');
+        fail(429, 'Demasiados intentos fallidos. Espera 15 minutos y vuelve a intentarlo.');
     }
     if ($config['password_hash'] === '') {
-        fail(503, 'El panel no tiene contraseña configurada (api/seo-config.php).');
+        fail(503, 'El panel aún no tiene contraseña. Configúrala en api/seo-config.php.');
     }
     if (!password_verify((string) ($input['password'] ?? ''), $config['password_hash'])) {
         $hits[] = $now;
         file_put_contents($bucket, json_encode($hits));
         usleep(400000);
-        fail(401, 'Contraseña incorrecta.');
+        fail(401, 'Contraseña incorrecta. Revisa mayúsculas y vuelve a intentarlo.');
     }
     session_regenerate_id(true);
     $_SESSION['seo_admin'] = true;
@@ -105,7 +117,7 @@ if ($action === 'login') {
 }
 
 if (!hash_equals($_SESSION['csrf'], (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''))) {
-    fail(403, 'Token de seguridad inválido. Recarga la página.');
+    fail(403, 'La sesión no es válida. Recarga la página y vuelve a intentarlo.');
 }
 
 if ($action === 'logout') {
@@ -115,7 +127,7 @@ if ($action === 'logout') {
 }
 
 if (!$authenticated) {
-    fail(401, 'Tu sesión expiró. Vuelve a iniciar sesión.');
+    fail(401, 'Tu sesión terminó. Vuelve a entrar para continuar.');
 }
 
 // ---------------------------------------------------------------------------
@@ -136,7 +148,7 @@ function write_file(string $file, string $contents): void
     $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
     if (file_put_contents($tmp, $contents) === false || !rename($tmp, $file)) {
         @unlink($tmp);
-        fail(500, 'No se pudo escribir ' . basename($file) . '. Revisa los permisos en cPanel.');
+        fail(500, 'No se pudo guardar ' . basename($file) . '. Revisa en cPanel que la carpeta tenga permisos 755 y el archivo 644.');
     }
 }
 
@@ -188,9 +200,6 @@ function clean_page(array $seo): array
         'ogDescription' => clean_text($seo['ogDescription'] ?? '', 400),
         'ogImage' => clean_url($seo['ogImage'] ?? ''),
     ];
-    if (isset($seo['score']) && is_numeric($seo['score'])) {
-        $page['score'] = max(0, min(100, (int) $seo['score']));
-    }
     return $page;
 }
 
@@ -317,6 +326,30 @@ function update_sitemap(array $pages, string $site): void
     }
 }
 
+function update_report(array $pages): void
+{
+    $report = is_file(REPORT) ? json_decode((string) file_get_contents(REPORT), true) : null;
+    $report = is_array($report['pages'] ?? null) ? $report : ['pages' => []];
+    foreach ($pages as $path => $entry) {
+        if (!is_string($path) || !is_array($entry) || page_file($path) === null || !is_numeric($entry['score'] ?? null)) {
+            continue;
+        }
+        $report['pages'][$path] = [
+            'score' => max(0, min(100, (int) $entry['score'])),
+            'title' => clean_text($entry['title'] ?? '', 200),
+            'bad' => max(0, (int) ($entry['bad'] ?? 0)),
+            'ok' => max(0, (int) ($entry['ok'] ?? 0)),
+            'top' => clean_text($entry['top'] ?? '', 200),
+            'checkedAt' => gmdate('c'),
+        ];
+    }
+    if (!is_dir(dirname(REPORT))) {
+        mkdir(dirname(REPORT), 0755, true);
+    }
+    ksort($report['pages']);
+    write_file(REPORT, json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
+}
+
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
@@ -328,9 +361,9 @@ switch ($action) {
     case 'save':
         $path = (string) ($input['path'] ?? '');
         if (page_file($path) === null) {
-            fail(404, 'La página no existe o no está prerenderizada.');
+            fail(404, 'No se encontró esta página en el servidor. Publica el build más reciente y vuelve a intentarlo.');
         }
-        $page = clean_page(is_array($input['seo'] ?? null) ? $input['seo'] + ['score' => $input['score'] ?? null] : []);
+        $page = clean_page(is_array($input['seo'] ?? null) ? $input['seo'] : []);
         $d = is_array($input['defaults'] ?? null) ? $input['defaults'] : [];
         $defaults = [
             'title' => clean_text($d['title'] ?? '', 200),
@@ -344,7 +377,14 @@ switch ($action) {
         write_store($store);
         apply_page($path, $page, $defaults, $site);
         update_sitemap([$path => $page], $site);
+        if (is_array($input['report'] ?? null)) {
+            update_report([$path => $input['report']]);
+        }
         respond(200, ['ok' => true, 'page' => $page]);
+
+    case 'report':
+        update_report(is_array($input['pages'] ?? null) ? $input['pages'] : []);
+        respond(200, ['ok' => true]);
 
     case 'sync':
         // A new build overwrites the HTML (and sitemap) with the values in the repository.

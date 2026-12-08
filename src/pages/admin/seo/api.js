@@ -28,3 +28,9 @@ export async function getStore() {
   const data = response.ok && response.headers.get('content-type')?.includes('json') ? await response.json() : {}
   return { version: 1, ...data, pages: data.pages ?? {} }
 }
+
+/** Analysis results of every page: { "/ruta/": { score, title, bad, ok, top, checkedAt } }. */
+export async function getReport() {
+  const response = await fetch(`${API}?action=report`, { credentials: 'same-origin', cache: 'no-store' })
+  return (await parse(response)).pages ?? {}
+}

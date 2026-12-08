@@ -9,7 +9,9 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const store = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'seo', 'seo.json')
+const dir = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'seo')
+const store = join(dir, 'seo.json')
+const reportFile = join(dir, 'report.json') // analysis results (git-ignored)
 const FIELDS = ['title', 'description', 'focusKeyword', 'canonical', 'noindex', 'nofollow', 'ogTitle', 'ogDescription', 'ogImage']
 const PATH = /^\/(?:[a-z0-9][a-z0-9-]*\/)*$/
 
@@ -25,8 +27,18 @@ const clean = (seo = {}) => {
   const page = Object.fromEntries(FIELDS.map((f) => [f, typeof seo[f] === 'boolean' ? seo[f] : String(seo[f] ?? '').trim()]))
   page.noindex = Boolean(seo.noindex)
   page.nofollow = Boolean(seo.nofollow)
-  if (Number.isFinite(seo.score)) page.score = Math.max(0, Math.min(100, Math.round(seo.score)))
   return { ...page, updatedAt: new Date().toISOString() }
+}
+
+const readReport = async () => JSON.parse(await readFile(reportFile, 'utf8').catch(() => '{"pages":{}}'))
+async function updateReport(pages = {}) {
+  const report = await readReport()
+  for (const [path, entry] of Object.entries(pages)) {
+    if (!PATH.test(path) || !Number.isFinite(entry?.score)) continue
+    const { score, title = '', bad = 0, ok = 0, top = '' } = entry
+    report.pages[path] = { score: Math.max(0, Math.min(100, Math.round(score))), title, bad, ok, top, checkedAt: new Date().toISOString() }
+  }
+  await writeFile(reportFile, `${JSON.stringify(report, null, 2)}\n`)
 }
 
 const body = (req) =>
@@ -59,6 +71,7 @@ export default function seoDevApi() {
         if (url.pathname !== '/api/seo.php') return next()
 
         const action = url.searchParams.get('action')
+        if (req.method === 'GET' && action === 'report') return json(200, { ok: true, ...(await readReport()) })
         if (req.method === 'GET' && action === 'session') return json(200, { ok: true, authenticated: true, configured: true, csrf: 'dev', dev: true })
         if (req.method !== 'POST') return json(405, { ok: false, message: 'Método no permitido.' })
 
@@ -70,10 +83,14 @@ export default function seoDevApi() {
             return json(200, { ok: true, authenticated: true, csrf: 'dev' })
           case 'save': {
             if (!PATH.test(input.path ?? '')) return json(404, { ok: false, message: 'Ruta no válida.' })
-            data.pages[input.path] = clean({ ...input.seo, score: input.score })
+            data.pages[input.path] = clean(input.seo)
             await write(data)
+            if (input.report) await updateReport({ [input.path]: input.report })
             return json(200, { ok: true, page: data.pages[input.path] })
           }
+          case 'report':
+            await updateReport(input.pages)
+            return json(200, { ok: true })
           case 'sync':
             return json(200, { ok: true, synced: 0 })
           case 'import': {

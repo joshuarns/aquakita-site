@@ -25,6 +25,17 @@
   --color-gray-ui: #d9d9d9;
   --color-night: #00071a;
 
+  /* SEO admin panel (/admin/seo/) */
+  --color-lagoon: #0a2e3d;
+  --color-lagoon-soft: #123f52;
+  --color-canvas: #f3f6f8;
+  --color-line: #dce3e8;
+  --color-muted: #566873;
+  --color-good: #2e8f57;
+  --color-warn: #c77f00;
+  --color-warn-ink: #8a5800;
+  --color-bad: #cf3f3f;
+
   --font-heading: 'Montserrat Variable', 'Montserrat', sans-serif;
   --font-body: 'Inter Variable', 'Inter', sans-serif;
 
@@ -41,8 +52,12 @@
   --breakpoint-2xl: 1536px;
 
   --animate-fade-in: fade-in 1.25s ease both;
+  --animate-wave: wave 7s linear infinite;
   --animate-fade-in-up: fade-in-up 1.25s ease both;
 
+  @keyframes wave {
+    to { transform: translateX(-50%); }
+  }
   @keyframes fade-in {
     from { opacity: 0; }
     to { opacity: 1; }

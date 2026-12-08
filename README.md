@@ -107,6 +107,14 @@ título SEO y meta descripción (con vista previa de Google), vista para redes s
 texto, imágenes sin `alt`, enlaces internos y salientes…). Las páginas nuevas aparecen solas:
 la lista sale de `prerenderPaths`.
 
+- **Resumen del sitio**: puntuación promedio, páginas por estado y las que conviene atender
+  primero. "Analizar todas las páginas" abre cada página en segundo plano (≈2 min para todo el
+  sitio). Sin frase clave, una página no pasa de 60 puntos ("Mejorable").
+- Los resultados del análisis se guardan en `api/data/seo-report.json` (en desarrollo,
+  `seo/report.json`, sin versionar), aparte de `seo.json`, para no hacer más pesado el archivo
+  que carga cada visitante.
+- `⌘S` / `Ctrl+S` guarda la página abierta.
+
 - **Valores por defecto**: los que cada página declara con `<Seo />` en el código.
   El panel solo guarda lo que se cambia; un campo vacío vuelve al valor por defecto.
 - **Producción**: `public/api/seo.php` guarda en `public_html/seo.json` y, al guardar, reescribe
