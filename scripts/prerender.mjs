@@ -6,6 +6,8 @@
  *   2. renders every route listed in `prerenderPaths` to real HTML,
  *   3. moves the page's <title>/<meta>/<link> into <head> (JSON-LD stays in the body),
  *   4. writes dist/<path>/index.html (WordPress-style URLs with trailing slash) and dist/sitemap.xml.
+ * SEO edited in the admin panel (seo/seo.json, see src/lib/seoOverrides.js) is applied here too;
+ * pages marked noindex are left out of the sitemap.
  * The browser then hydrates the HTML (src/main.jsx) instead of rendering from scratch.
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -20,6 +22,10 @@ const ssrDir = join(root, 'dist-ssr')
 const SITE_URL = 'https://aquakita.com'
 
 const { render, prerenderPaths } = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href)
+
+// Overrides saved from /admin/seo/ (export them from production to keep this file current).
+const seoOverrides = JSON.parse(await readFile(join(root, 'seo', 'seo.json'), 'utf8').catch(() => '{"pages":{}}'))
+const indexable = prerenderPaths.filter((path) => !seoOverrides.pages?.[path]?.noindex)
 
 const template = await readFile(join(dist, 'index.html'), 'utf8')
 
@@ -37,7 +43,7 @@ await writeFile(join(dist, 'spa.html'), template)
 const HOISTABLE = /<title>[\s\S]*?<\/title>|<meta\b[^>]*>|<link\b[^>]*>/g
 
 for (const path of prerenderPaths) {
-  const rendered = await render(path)
+  const rendered = await render(path, seoOverrides)
   const headTags = rendered.match(HOISTABLE) ?? []
   const body = rendered.replace(HOISTABLE, '')
 
@@ -62,11 +68,11 @@ for (const path of prerenderPaths) {
 const today = new Date().toISOString().slice(0, 10)
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${prerenderPaths.map((p) => `  <url><loc>${SITE_URL}${p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
+${indexable.map((p) => `  <url><loc>${SITE_URL}${p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
 </urlset>
 `
 await writeFile(join(dist, 'sitemap.xml'), sitemap)
-await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`)
+await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`)
 
 // Internal inventory page (/inventario/): not in the sitemap, marked noindex.
 const inventory = await buildInventory({ root, dist })
@@ -75,4 +81,8 @@ await writeFile(join(dist, 'inventario', 'index.html'), renderInventoryPage(inve
 console.log(`  inventario/index.html with ${inventory.length} page(s)`)
 
 await rm(ssrDir, { recursive: true, force: true })
-console.log(`  sitemap.xml with ${prerenderPaths.length} URL(s)`)
+// Seed for the production store (public/api/seo.php uses it until seo.json exists in public_html).
+await mkdir(join(dist, 'api', 'data'), { recursive: true })
+await writeFile(join(dist, 'api', 'data', 'seo-seed.json'), JSON.stringify(seoOverrides, null, 2))
+
+console.log(`  sitemap.xml with ${indexable.length} URL(s)`)

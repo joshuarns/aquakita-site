@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { RouterProvider, createBrowserRouter, matchRoutes } from 'react-router'
 import { routes } from '@/app/routes'
+import { loadSeoOverrides } from '@/lib/seoOverrides'
 import '@/styles/index.css'
 
 const basename = import.meta.env.BASE_URL
@@ -22,18 +23,20 @@ async function start() {
   // matches the server HTML exactly, then hydrate instead of re-rendering.
   if (container.hasChildNodes()) {
     const matches = matchRoutes(routes, window.location, basename) ?? []
-    await Promise.all(
-      matches
+    await Promise.all([
+      loadSeoOverrides(basename),
+      ...matches
         .filter((m) => m.route.lazy)
         .map(async (m) => {
           const mod = await m.route.lazy()
           Object.assign(m.route, { ...mod, lazy: undefined })
         }),
-    )
+    ])
     hydrateRoot(container, app(createBrowserRouter(routes, { basename })))
     return
   }
 
+  await loadSeoOverrides(basename)
   createRoot(container).render(app(createBrowserRouter(routes, { basename })))
 }
 

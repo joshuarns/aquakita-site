@@ -3,11 +3,13 @@ import { renderToString } from 'react-dom/server'
 import { StaticRouterProvider, createStaticHandler, createStaticRouter } from 'react-router'
 import { routes } from '@/app/routes'
 import { SITE_URL } from '@/data/site'
+import { setSeoOverrides } from '@/lib/seoOverrides'
 
 export { prerenderPaths } from '@/app/routes'
 
 /** Renders one route to HTML at build time (used by scripts/prerender.mjs). */
-export async function render(path) {
+export async function render(path, seoOverrides) {
+  setSeoOverrides(seoOverrides)
   // Same basename as the browser router (src/main.jsx), so links include APP_BASE.
   const basename = import.meta.env.BASE_URL
   const handler = createStaticHandler(routes, { basename })

@@ -98,6 +98,31 @@ descripción SEO y el archivo de `src/` que tiene su contenido. Es el archivo de
 "Aquakita — Inventario de páginas y landings"; para actualizarlo, súbelo de nuevo en el panel Sources
 del dashboard (Editar / reemplazar archivo). `reports/` no se versiona.
 
+## Panel SEO (`/admin/seo/`)
+
+Panel tipo Yoast para editar el SEO de cada página sin tocar código: frase clave objetivo,
+título SEO y meta descripción (con vista previa de Google), vista para redes sociales
+(Open Graph), URL canónica, `noindex` y `nofollow`, más un análisis con semáforo
+(frase clave en título/descripción/URL/H1/introducción/subtítulos, densidad, longitud del
+texto, imágenes sin `alt`, enlaces internos y salientes…). Las páginas nuevas aparecen solas:
+la lista sale de `prerenderPaths`.
+
+- **Valores por defecto**: los que cada página declara con `<Seo />` en el código.
+  El panel solo guarda lo que se cambia; un campo vacío vuelve al valor por defecto.
+- **Producción**: `public/api/seo.php` guarda en `public_html/seo.json` y, al guardar, reescribe
+  el `<head>` del HTML prerenderizado de esa página y su entrada en `sitemap.xml` (los `noindex`
+  salen del sitemap). El sitio lee `seo.json` al cargar, así que la navegación interna también
+  usa los valores nuevos. No hace falta recompilar.
+- **Contraseña**: edita `public_html/api/seo-config.php` en cPanel y pega el hash que genera
+  `php -r "echo password_hash('TU-CONTRASEÑA', PASSWORD_DEFAULT), PHP_EOL;"`. Mientras esté vacío
+  nadie puede entrar. Hay límite de intentos, sesión con cookie `HttpOnly`/`SameSite=Strict` y token CSRF.
+- **Al publicar un build nuevo** el HTML vuelve a los valores del repositorio, pero `seo.json`
+  no se toca (no viene en `dist/`). Al entrar al panel se reaplican todos los cambios automáticamente.
+  Para que el repositorio quede al día: *Exportar* en el panel y guarda el archivo como
+  `seo/seo.json`; `npm run build` lo aplica en el prerender.
+- **Desarrollo** (`npm run dev`): sin contraseña; guarda en `seo/seo.json`
+  (`scripts/seo-dev-api.mjs` emula la API).
+
 ## Publicar en cPanel
 
 1. `npm run build`
@@ -105,6 +130,9 @@ del dashboard (Editar / reemplazar archivo). `reports/` no se versiona.
    - En el Administrador de archivos activa "Mostrar archivos ocultos" para ver `.htaccess`.
 3. Edita `public_html/api/config.php` si cambian el correo destino o el remitente
    (el remitente debe ser una cuenta del dominio para que el correo no se marque como spam).
+4. La primera vez, pon la contraseña del panel SEO en `public_html/api/seo-config.php`. En los
+   siguientes despliegues **no sobrescribas** ese archivo (ni `public_html/seo.json`) y entra a
+   `/admin/seo/` para reaplicar los cambios de SEO.
 
 Si el sitio debe vivir en una subcarpeta (p. ej. un sitio de pruebas en
 `proyectopublicitario.com/aquakita/`): `APP_BASE=/aquakita/ npm run build`. Los enlaces, assets,

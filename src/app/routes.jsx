@@ -111,6 +111,12 @@ function landingRoutes() {
 }
 
 export const routes = [
+  // SEO panel (Yoast-style). Not prerendered, never indexed; needs login in production.
+  {
+    path: 'admin/seo',
+    errorElement: <RouteError />,
+    lazy: () => import('@/pages/admin/seo/SeoAdminPage').then((m) => ({ Component: m.default })),
+  },
   {
     element: <LandingLayout />,
     errorElement: <RouteError />,

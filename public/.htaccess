@@ -13,8 +13,9 @@ DirectoryIndex index.html
   RewriteCond %{HTTP:X-Forwarded-Proto} !https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-  # Never expose the mailer configuration.
-  RewriteRule ^api/config\.php$ - [F,L]
+  # Never expose the mailer / SEO panel configuration or the SEO seed.
+  RewriteRule ^api/(config|seo-config)\.php$ - [F,L]
+  RewriteRule ^api/data/ - [F,L]
 
   # Keep the WordPress permalink format (SEO): pages always end with "/".
   # /servicio → 301 → /servicio/ (files with an extension and api/ are left alone).
@@ -50,6 +51,14 @@ DirectoryIndex index.html
   <FilesMatch "\.html$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
+  # SEO overrides edited from /admin/seo/: always revalidate.
+  <Files "seo.json">
+    Header set Cache-Control "no-cache"
+  </Files>
+  # The admin panel is never indexed.
+  <If "%{REQUEST_URI} =~ m#/admin/#">
+    Header set X-Robots-Tag "noindex, nofollow"
+  </If>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set X-Frame-Options "SAMEORIGIN"
